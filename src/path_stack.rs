@@ -1,8 +1,8 @@
-use std::path::PathBuf;
+use std::{collections::HashMap, path::PathBuf, path::Path};
 use chrono::{FixedOffset, DateTime, Utc};
 
 pub struct PathStack {
-    paths: Vec<PathBuf>,
+    paths: HashMap<PathBuf, usize>,
     total_bytes: usize,
     last_archive: DateTime<FixedOffset>,
 }
@@ -11,7 +11,7 @@ impl PathStack {
     pub fn new() -> Self {
         
         Self {
-            paths: Vec::new(),
+            paths: HashMap::new(),
             total_bytes: 0,
             last_archive: Self::update_timezone(),
         }
@@ -27,38 +27,29 @@ impl PathStack {
         self.total_bytes
     }
     
- pub fn push(&mut self, path: PathBuf) -> Result<(), String> {
+    pub fn push(&mut self, path: PathBuf) -> Result<(), String> {
         let metadata = path.metadata().map_err(|e| format!("Failed to read metadata: {}", e))?;
         let file_size = metadata.len() as usize;
 
         self.total_bytes += file_size;
-        self.paths.push(path);
+        self.paths.insert(path, file_size);
         Ok(())
     }
 
-    pub fn pop(&mut self) -> Option<PathBuf> {
-        if let Some(path) = self.paths.pop() {
-            if let Ok(metadata) = path.metadata() {
-                self.total_bytes -= metadata.len() as usize;
-            }
-            Some(path)
-        } else {
-            None
-        }
-    }
-    
     pub fn flush(&mut self) {
         self.total_bytes = 0;
         self.last_archive = Self::update_timezone();
         self.paths.clear();
     }
-    
-    pub fn flush_and_return(&mut self) -> Vec<PathBuf> {
-        self.total_bytes = 0;
-        self.last_archive = Self::update_timezone();
-        std::mem::take(&mut self.paths)
-    }
 
+    // move elem here, as elem can be destoyed afterwards
+    pub fn remove_elem(&mut self, elem: PathBuf) {
+        if let Some(size) = self.paths.get(&elem) {
+            self.total_bytes -=  size;
+            self.paths.remove(&elem);
+        }
+    }
+    
     pub fn days_passed(&self) -> i64 {
         let now = Self::update_timezone();
         let duration = now.signed_duration_since(self.last_archive);

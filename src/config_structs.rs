@@ -2,12 +2,12 @@ use serde::{Deserialize};
 use config::{Config, File};
 use std::{path::PathBuf, env, fs};
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Clone, PartialEq)]
 #[serde(rename_all = "lowercase")]
 pub enum LogMode {
-    Debug,
-    Normal,
-    None
+    Debug = 0,
+    Normal = 1,
+    None = 2
 }
 
 #[derive(Debug, Deserialize)]
@@ -93,7 +93,7 @@ impl ConfigFile {
         &self.push_notification_settings
     }
 
-    pub fn get_config() -> Self {
+    fn get_config_path() -> PathBuf {
         let mut conf_path = PathBuf::from(env::var("HOME").expect("HOME env variable not set"));
         conf_path.push(".config/burner");
 
@@ -123,6 +123,11 @@ impl ConfigFile {
             fs::write(&conf_path, template).expect("Unable to create config template");
             println!("Template created at {:?}", conf_path);
         }
+        conf_path
+    }
+
+    pub fn get_config() -> Self {
+        let conf_path: PathBuf = Self::get_config_path();
 
         let settings = Config::builder()
             .add_source(File::from(conf_path))
